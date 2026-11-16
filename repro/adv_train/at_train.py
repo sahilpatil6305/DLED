@@ -20,7 +20,8 @@ Threat model at training time = test time: the attack perturbs the un-augmented 
 (the image the frequency branch sees in DLED's loader) and both branches see x + delta.
 
 Outputs in --out: at_last.pth (COMPLETE state dict, including the frozen LoRA base weights that
-DLED's own checkpoints omit, FINDINGS F13), at_epoch<k>.pth, training.log (contains a
+DLED's own checkpoints omit, FINDINGS F13; rewritten atomically after EVERY epoch, so a crash or a full
+disk never loses more than one epoch), at_epoch<k>.pth ONLY with --save_epoch_ckpts, training.log (contains a
 'Retrieved uncertainty dict {...} !' line, recomputed after training exactly like
 trainer.calculate_uthre, so repro/attack/*.py can read it), train_log.jsonl, config.json.
 Evaluate with: run_attack.py --ckpt <out>/at_last.pth --log <out>/training.log
@@ -60,6 +61,10 @@ ap.add_argument('--log_every', type=int, default=50)
 ap.add_argument('--seed', type=int, default=1024)
 ap.add_argument('--device', default='cuda', choices=['cuda', 'cpu'])
 ap.add_argument('--threads', type=int, default=4)
+ap.add_argument('--save_epoch_ckpts', action='store_true',
+                help='also keep at_epoch<k>.pth for every epoch (the 27-28 Oct runs did; each is a full checkpoint)')
+ap.add_argument('--min_free_gb', type=float, default=1.0, help='extra free space required beyond the checkpoints')
+ap.add_argument('--no_disk_guard', action='store_true', help='skip the free-space check before training')
 args = ap.parse_args()
 
 if args.device == 'cpu':
@@ -71,6 +76,8 @@ torch.set_num_threads(args.threads)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'attack'))
 import dled_attack as da  # noqa: E402  (also puts the repo + training/ on sys.path)
+sys.path.insert(0, HERE)
+import diskguard as dg  # noqa: E402
 import freq_torch as ft  # noqa: E402
 from dataset.frequency_dateset import DeepfakeFrequencyDataset as D  # noqa: E402
 from loralib.layers import LinearLoRA  # noqa: E402
@@ -114,7 +121,16 @@ def save_full(det, path):
         if isinstance(m, LinearLoRA):
             sd[name + '.weight'] = m.weight.detach().cpu().clone()
             n += 1
-    torch.save(sd, path)
+    dg.atomic(path, lambda tmp: torch.save(sd, tmp))
+    return n
+
+
+def ckpt_bytes(det):
+    """size of one save_full() file: state_dict + frozen LoRA base weights"""
+    n = sum(v.numel() * v.element_size() for v in det.state_dict().values())
+    for _, m in det.named_modules():
+        if isinstance(m, LinearLoRA):
+            n += m.weight.numel() * m.weight.element_size()
     return n
 
 
@@ -199,6 +215,14 @@ def main():
     log(f'train images/epoch {len(ds)} | batches/epoch {len(loader)} | trainable params '
         f'{sum(p.numel() for p in trainable):,} | precision {det.model.spatial_image_encoder.conv1.weight.dtype}')
 
+    est = ckpt_bytes(det)
+    # at_last.pth is replaced atomically (old + temp copy = 2 files), plus one file per epoch if requested
+    need = est * (2 + (args.epochs if args.save_epoch_ckpts else 0)) + int(args.min_free_gb * 2 ** 30)
+    log(f'one checkpoint is about {est / 2**30:.2f} GiB; disk needed under {args.out}: {need / 2**30:.2f} GiB')
+    if not args.no_disk_guard:
+        dg.require_free(args.out, need, f'{args.epochs} epochs, per-epoch checkpoints '
+                                         f'{"on" if args.save_epoch_ckpts else "off"}')
+
     spe = args.steps_per_epoch or len(loader)
     total = args.epochs * spe
     gen = torch.Generator().manual_seed(args.seed)
@@ -254,10 +278,12 @@ def main():
                     ' '.join(f'{k} {v:.4f}' for k, v in rec.items() if k not in ('step', 'epoch', 'lr')) +
                     f' | {el / max(step, 1):.2f}s/step, eta {el / max(step, 1) * (total - step) / 3600:.1f}h')
             step += 1
-        n = save_full(det, os.path.join(args.out, f'at_epoch{epoch}.pth'))
-        log(f'epoch {epoch} done, saved at_epoch{epoch}.pth ({n} frozen base weights included)')
+        if args.save_epoch_ckpts:
+            save_full(det, os.path.join(args.out, f'at_epoch{epoch}.pth'))
+        n = save_full(det, os.path.join(args.out, 'at_last.pth'))
+        log(f'epoch {epoch} done, at_last.pth rewritten ({n} frozen base weights included)'
+            + (f', at_epoch{epoch}.pth kept' if args.save_epoch_ckpts else ''))
 
-    save_full(det, os.path.join(args.out, 'at_last.pth'))
     log('computing rejection thresholds on the augmented train loader (as trainer.calculate_uthre)')
     det.train()                                  # official computes them in train mode too
     thr = thresholds(det, loader, args.thr_batches)
