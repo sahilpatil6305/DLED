@@ -1,6 +1,9 @@
 # DLED official reproduction — setup and run
 
-> Verify or reproduce the paper results: see [REPRODUCE.md](REPRODUCE.md) (three levels; level 1 needs only a CPU).
+> **Reviewers - start here.** To check the paper results: [REPRODUCE.md](REPRODUCE.md) (level 1 needs only a CPU and the files of the GitHub release).
+> Code version of the results: tag `attack-frozen-20261105` (attack code frozen). Official baseline: tag `baseline-b8c41ea`.
+> Model files and their SHA256: [CHECKPOINTS.md](CHECKPOINTS.md). Paired image list: `data/paper_samples.csv`.
+> The repository is public; no token is needed to clone it. Checkpoint download link: see CHECKPOINTS.md. Contact: Sahil Patil (IIT BHU).
 
 
 Branch `main` = the official DLED history (`zhyczy/DLED`, commit `b8c41ea`,
@@ -22,6 +25,11 @@ missing `loralib` and the missing train-JSON generator).
 | `smoke_model.py` | Builds DLED and runs one GPU forward/backward on random tensors. No data needed |
 | `run.sh` | Runs any command with a full timestamped record in `~/DLED/runs/` |
 | `fetch_assets.sh` | Fetches and checksums the CLIP tokenizer vocab the release omits |
+| `REPRODUCE.md`, `CHECKPOINTS.md` | How to verify / re-run the results; SHA256 of the five attacked models |
+| `data/paper_samples.csv` | Paired image list used by all ten final attack runs |
+| `attack/queue_final.sh`, `attack/verify_results.py` | The ten final attack runs; CPU check of 40 headline cells against the paper |
+| `attack/compare_at.py` | Paired McNemar tests with Holm correction (`--envelope`, `--clean_correct`, `--holm`) |
+| `adv_train/diskguard.py`, `tools/prune_at_ckpts.sh`, `tools/make_results_bundle.sh` | Disk-space guard and atomic checkpoint writes; list/delete per-epoch checkpoints; build the results bundle |
 | `get_test.sh` | Downloads, verifies and extracts the 35 NOEFS test zips via rclone |
 | `df40_list.py` / `df40_get.sh` | List DF40 Drive files without downloading; download + extract one file |
 | `noefs_data.py` | Build the NOEFS train/test JSONs; audit that every image the loader will read exists |
@@ -35,7 +43,7 @@ mkdir -p ~/DLED && cd ~/DLED
 /usr/bin/python3.10 -m venv ~/DLED/venv          # own venv; no sudo, nothing system-wide
 source ~/DLED/venv/bin/activate
 python -m pip install torch==2.2.2+cu121 torchvision==0.17.2+cu121 --index-url https://download.pytorch.org/whl/cu121 --extra-index-url https://pypi.org/simple
-git clone https://github.com/sahilpatil6305/DLED.git DLED-repro    # private: username + read-only token
+git clone https://github.com/sahilpatil6305/DLED.git DLED-repro    # public repository, no login needed
 cd DLED-repro
 git diff --stat baseline-b8c41ea -- . ':!repro' ':!.gitignore'   # must print nothing
 ```
