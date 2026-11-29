@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# LEGACY (superseded). Early 50-step protocol (pre-F14, retracted). The paper numbers come from repro/attack/queue_final.sh (200 steps).
 # Paper-grade attack queue for DLED (NOEFS). Each job is its own timestamped run
 # (repro/run.sh), so a failure in one does not stop the others. Run it detached:
 #

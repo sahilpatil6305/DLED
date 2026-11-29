@@ -1,5 +1,8 @@
 # DLED official reproduction — setup and run
 
+> Verify or reproduce the paper results: see [REPRODUCE.md](REPRODUCE.md) (three levels; level 1 needs only a CPU).
+
+
 Branch `main` = the official DLED history (`zhyczy/DLED`, commit `b8c41ea`,
 tagged `baseline-b8c41ea`) plus this `repro/` folder, a root `.gitignore`, and
 nothing else. **No official file is modified.** Check it any time:

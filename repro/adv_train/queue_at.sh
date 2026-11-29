@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# NOTE: trains and clean-evaluates the four defences. Its attack stage (50 steps) is legacy and superseded; for the paper numbers run repro/attack/queue_final.sh afterwards.
 # Adversarial-training queue for DLED (NOEFS): train each method, then evaluate it with
 # the same clean test and attack harness as the baseline. Each step is its own logged run.
 # Start only when the GPU is free (after queue_paper.sh), detached:
