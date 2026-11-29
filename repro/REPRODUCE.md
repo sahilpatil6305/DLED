@@ -9,7 +9,7 @@ Three levels, from cheapest to most expensive. Level 1 needs only a CPU and the 
 4. Paired tests: `python repro/attack/compare_at.py --help` (options `--envelope`, `--clean_correct`, `--holm`); the default output is the table in the paper.
 
 ## Level 2 - re-run the attacks on the released checkpoints (about 80 GPU-hours)
-Needs the dataset layout of `repro/README.md`, the released checkpoints (hashes in `SHA256SUMS_checkpoints.txt`), `repro/data/paper_samples.csv`, a GPU with at least 4 GB free, and code at tag `attack-frozen-20261105`.
+Checkpoint hashes: CHECKPOINTS.md. Needs the dataset layout of `repro/README.md`, the released checkpoints (hashes in `SHA256SUMS_checkpoints.txt`), `repro/data/paper_samples.csv`, a GPU with at least 4 GB free, and code at tag `attack-frozen-20261105`.
 `DRY_RUN=1 repro/attack/queue_final.sh <baseline run folder>` prints the ten commands; without `DRY_RUN` it runs them one at a time (`nohup ... &`). Then `python repro/attack/verify_results.py --runs ~/DLED/runs`. Decisions use fp16 and depend on batch composition (8-30 flips per run), so exact equality is expected only with the same GPU/driver; otherwise use `--tol 6` (the 95% interval at n=300).
 
 ## Level 3 - retrain (about 13.6 h baseline + 4 x 6.5 h defences)
